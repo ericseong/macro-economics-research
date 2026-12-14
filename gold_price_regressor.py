@@ -230,6 +230,40 @@ print(r_squared)
 # Compute predicted gold prices
 df["Predicted Gold Price"] = model.predict(X_scaled)
 
+# Report factor effects using the original fit and its fixed min-max ranges.
+def print_factor_effects(features, params, predicted):
+    labels = {"dollar_index": "달러 인덱스", "treasury_2y": "미 국채 2년물 금리",
+              "sp500": "S&P 500", "vix": "VIX"}
+    slopes = params[features.columns] / (features.max() - features.min())
+    latest = features.iloc[-1]
+    base = predicted.iloc[-1]
+
+    def percent(delta, reference):
+        return f"{delta / reference:+.4%}" if reference != 0 else "계산 불가(기준값 0)"
+
+    print(f"\n---- 금 가격 민감도 | {features.index[-1]} | 모델 예측가 ${base:,.2f} ----")
+    print("다른 요인을 고정하고 각 요인만 1% 올렸을 때의 예측가 변화입니다.")
+    print("1% 하락 시 부호가 반대입니다. 금리 4.00%의 1% 상승은 4.04%입니다.")
+    for key, label in labels.items():
+        delta = slopes[key] * latest[key] * 0.01
+        unit = "%" if key == "treasury_2y" else ""
+        print(f"  {label} ({latest[key]:,.4f}{unit}) +1% → "
+              f"금 {delta:+,.4f} USD ({percent(delta, base)})")
+
+    if len(features) >= 2:
+        previous = features.iloc[-2]
+        prior_price = predicted.iloc[-2]
+        effects = slopes * (latest - previous)
+        print(f"---- 예측가 변동 기여도 | {features.index[-2]} → {features.index[-1]} ----")
+        for key, label in labels.items():
+            change = percent(latest[key] - previous[key], previous[key])
+            print(f"  {label} {change} → 금 {effects[key]:+,.4f} USD")
+        print(f"  합계 {effects.sum():+,.4f} USD ({percent(base - prior_price, prior_price)})")
+    print("회귀모형의 예측가 기준이며 실제 금 가격의 인과관계를 뜻하지 않습니다.")
+
+
+print_factor_effects(X, coeffs, df["Predicted Gold Price"])
+
 # Compute VIF values
 '''
 vif_data = pd.DataFrame()
